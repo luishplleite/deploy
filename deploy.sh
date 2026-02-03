@@ -2,7 +2,7 @@
 
 # ==========================================================================
 # OptiRota & TimePulse AI - SCRIPT DE DEPLOY AUTOMÁTICO
-# Versão: 1.1 - Consolidada
+# Versão: 1.2 - Anti-Conflito (Santos/SP)
 # ==========================================================================
 
 set -e
@@ -13,45 +13,39 @@ BLUE='\033[0;34m'
 YELLOW='\033[1;33m'
 RED='\033[0;31m'
 NC='\033[0m'
-BOLD='\033[1m'
 
-# Definição dos Repositórios e Pastas
 TIMEPULSE_DIR="/opt/timepulse"
-TIMEPULSE_REPO="https://github.com/luishplleite/aisisten.git"
-
 OPTIROTA_DIR="/opt/optirota"
-OPTIROTA_REPO="https://github.com/luishplleite/rota-certa.git"
 
 echo -e "${BLUE} Iniciando Atualização do Sistema...${NC}"
 
-# 1. ATUALIZAR TIMEPULSE AI
-echo -e "\n${YELLOW}>>> Atualizando TimePulse AI ($TIMEPULSE_REPO)...${NC}"
-if [ -d "$TIMEPULSE_DIR" ]; then
-    cd "$TIMEPULSE_DIR"
-    # Garante que a URL remota está correta
-    git remote set-url origin "$TIMEPULSE_REPO"
-    git pull origin main || git pull origin master
-    echo -e "${GREEN}Código atualizado. Reconstruindo container...${NC}"
-    docker compose up -d --build
-else
-    echo -e "${RED}Erro: Diretório $TIMEPULSE_DIR não encontrado.${NC}"
-fi
+# Função para atualizar repositório sem travar em conflitos
+update_repo() {
+    local dir=$1
+    local repo=$2
+    local name=$3
 
-# 2. ATUALIZAR OPTIROTA
-echo -e "\n${YELLOW}>>> Atualizando OptiRota ($OPTIROTA_REPO)...${NC}"
-if [ -d "$OPTIROTA_DIR" ]; then
-    cd "$OPTIROTA_DIR"
-    # Garante que a URL remota está correta
-    git remote set-url origin "$OPTIROTA_REPO"
-    git pull origin main || git pull origin master
-    echo -e "${GREEN}Código atualizado. Reconstruindo container...${NC}"
-    docker compose up -d --build
-else
-    echo -e "${RED}Erro: Diretório $OPTIROTA_DIR não encontrado.${NC}"
-fi
+    echo -e "\n${YELLOW}>>> Atualizando $name...${NC}"
+    if [ -d "$dir" ]; then
+        cd "$dir"
+        git fetch origin
+        # Força o reset para o estado do GitHub (apaga mudanças locais conflitantes)
+        git reset --hard origin/main || git reset --hard origin/master
+        echo -e "${GREEN}$name atualizado com sucesso.${NC}"
+        docker compose up -d --build
+    else
+        echo -e "${RED}Erro: Diretório $dir não encontrado.${NC}"
+    fi
+}
+
+# 1. Executar para TimePulse
+update_repo "$TIMEPULSE_DIR" "https://github.com/luishplleite/aisisten.git" "TimePulse AI"
+
+# 2. Executar para OptiRota
+update_repo "$OPTIROTA_DIR" "https://github.com/luishplleite/rota-certa.git" "OptiRota"
 
 # 3. MANUTENÇÃO DE DISCO
-echo -e "\n${YELLOW}Limpando imagens Docker antigas para liberar espaço...${NC}"
+echo -e "\n${YELLOW}Limpando imagens Docker antigas...${NC}"
 docker image prune -f
 
 echo -e "\n${GREEN}╔══════════════════════════════════════════════╗${NC}"
